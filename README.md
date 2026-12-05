@@ -15,7 +15,7 @@ The dashboard and module pages render sample data before backend credentials are
 ## Supabase setup
 
 1. Create a Supabase project, then copy the Project URL and anon/public key into `.env.local` as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-2. Apply `001_core_schema.sql` through `006_private_storage.sql` in numeric order using the Supabase SQL editor or CLI.
+2. Apply `001_core_schema.sql` through `007_security_hardening.sql` in numeric order using the Supabase SQL editor or CLI.
 3. In Supabase Auth, enable email OTP and add the local and deployed app URLs to the allowed redirect URLs.
 4. Restart `npm run dev`, register a test student, and try sign-in, complaint submission/tracking, lost-item posting, and the private evidence upload endpoint.
 5. Confirm the official COER student email domain with the university before restricting registration. The supplied brief lists both `@coeruniversity.ac.in` and `@coer.ac.in`; neither is enforced by this starter.
@@ -34,16 +34,27 @@ Authenticated API and middleware requests verify JWT claims with Supabase `getCl
 - `/support` Counselling and career support hub
 - `/admin` Admin workspace preview
 - `/login` Sign-in screen
+- `/community/new` Create a community help or collaboration post
 - `/safety/new` Submit a concern
 - `/safety/track` Check a concern status
 - `/lost-found/new` Post a lost or found item
+- `/support/new` Submit a private counselling or career support request
+- `/accommodation/new` Submit a listing for campus verification
+- `/market/new` List a student marketplace item
+- `/notices/new` Publish or save a campus notice (authorized staff only)
 
-## Before launch
+## Feature status
 
-- The homepage and boards use illustrative sample records; live feeds and profile-aware dashboard content are not connected yet.
-- Community, support, accommodation, UniMarket, and chat are schema/UI previews, not complete user workflows.
-- Admin management screens and audited admin-action APIs are not implemented; the admin dashboard is a preview and must not be treated as a production admin console.
+- Community, lost-and-found, and notice boards load authenticated records from Supabase. Students can create community posts and lost-and-found posts; authorized staff can publish notices.
+- Student support requests are private to the student and authorized support staff. Accommodation listings require staff verification before they appear publicly.
+- UniMarket supports authenticated browsing and listing. Buyer-seller messaging is not implemented yet.
+- The admin workspace shows live record counts and supports notice publishing. Complaint review, community moderation, and audited admin-action APIs are not implemented; do not treat it as a complete production admin console.
+- Chat tables and policies exist, but the app does not yet include a chat interface or message APIs.
 - The private evidence bucket enforces MIME allowlisting and a 10 MB maximum. Malware scanning and attachment metadata/retention workflows still need to be implemented.
 - Add distributed rate limiting and abuse monitoring to complaint, report, and upload endpoints.
 - Verify the conflicting student email domains with COER; configure server-side enforcement and Supabase Auth protections before registration is opened.
 - Run `npm run lint`, `npm run typecheck`, and `npm run build`; then test RLS, OTP flows, and mobile layouts with real Supabase test accounts.
+
+## Database reset
+
+This repository contains Supabase SQL migrations but does not include a local Supabase CLI project configuration or local database. No database reset has been run. Do not run a reset against the hosted project configured in your environment; configure a separate local Supabase stack first if you need a clean development database.
