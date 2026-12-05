@@ -49,12 +49,6 @@ const modules = {
     eyebrow: "Good things deserve a second life", title: "UniMarket", intro: "Browse student listings or give useful books and supplies a second life.", action: "List an item", actionHref: "/market/new", search: "Search books, supplies, or items", signedInRequired: true, liveFeed: "market",
     records: [],
   },
-  profile: {
-    eyebrow: "Your campus identity", title: "My profile", intro: "Your UniConnect profile will hold your campus details and activity preferences.", action: "Sign in to continue", search: "Profile settings",
-    records: [
-      { title: "Preview profile", description: "Sign in with your COER student email to manage your profile. Your personal details are never shown on anonymous community posts.", category: "Account", meta: "Account required", tag: "GUEST VIEW" },
-    ],
-  },
 } as const;
 
 export default async function SectionPage({ params }: { params: { section: string } }) {

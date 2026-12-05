@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { motion, useReducedMotion } from "framer-motion";
-import { Bell, BookOpen, BriefcaseBusiness, Compass, HeartHandshake, Home, LogIn, Menu, Megaphone, MoonStar, PackageSearch, ShieldAlert, ShieldCheck, Sun, UserRound, UsersRound, X } from "lucide-react";
+import { Bell, BookOpen, BriefcaseBusiness, Compass, HeartHandshake, Home, LogIn, LogOut, Menu, Megaphone, MoonStar, PackageSearch, ShieldAlert, ShieldCheck, Sun, UserRound, UsersRound, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const navigation: { label: string; href: string; icon: LucideIcon }[] = [
   { label: "Campus home", href: "/", icon: Home },
@@ -24,8 +25,41 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { theme, setTheme } = useTheme();
   const reduceMotion = useReducedMotion();
+  const [mounted, setMounted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [campusUser, setCampusUser] = useState<{ label: string; initials: string } | null>(null);
+  const [authError, setAuthError] = useState("");
   const activeHref = pathname === "/" ? "/" : `/${pathname.split("/")[1]}`;
+  const isDark = mounted && theme === "dark";
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user;
+      if (!user) {
+        setCampusUser(null);
+        return;
+      }
+
+      const metadata = user.user_metadata;
+      const displayName = metadata && typeof metadata === "object" && "display_name" in metadata && typeof metadata.display_name === "string"
+        ? metadata.display_name.trim()
+        : "";
+      const label = displayName || user.email || "Campus student";
+      const initials = displayName
+        ? displayName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()
+        : (user.email?.slice(0, 2) ?? "UC").toUpperCase();
+      setCampusUser({ label, initials });
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -46,6 +80,22 @@ export function AppShell({ children }: { children: ReactNode }) {
       document.body.style.overflow = previousOverflow;
     };
   }, [menuOpen]);
+
+  async function signOut() {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      setAuthError("Sign-out is unavailable because Supabase is not configured.");
+      return;
+    }
+
+    setAuthError("");
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) setAuthError("We couldn't sign you out. Please try again.");
+    } catch {
+      setAuthError("We couldn't reach the sign-in service. Please try again.");
+    }
+  }
 
   return (
     <div className="app-shell">
@@ -69,7 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link className={`nav-link${activeHref === "/profile" ? " active" : ""}`} href="/profile"><UserRound className="nav-icon" /><span>My profile</span></Link>
           <Link className={`nav-link${activeHref === "/admin" ? " active" : ""}`} href="/admin"><ShieldCheck className="nav-icon" /><span>Admin workspace</span></Link>
           <div className="campus-card"><p>Connected campus</p><strong>COER University · Roorkee</strong></div>
-          <div className="profile-mini"><div className="avatar">AS</div><div><strong>Campus guest</strong><span>Preview account</span></div></div>
+          <div className="profile-mini"><div className="avatar">{campusUser?.initials ?? "UC"}</div><div><strong>{campusUser?.label ?? "Campus guest"}</strong><span>{campusUser ? "Signed in" : "Explore as a guest"}</span></div></div>
         </div>
       </aside>
       <main className="main-area">
@@ -90,13 +140,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             <strong>{activeHref === "/" ? "CAMPUS HOME" : activeHref.slice(1).replaceAll("-", " ").toUpperCase()}</strong>
           </div>
           <div className="top-actions">
-            <button className="icon-button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}>{theme === "dark" ? <Sun size={16} /> : <MoonStar size={16} />}</button>
-            <Link className="icon-button" href="/login" title="Sign in" aria-label="Sign in"><LogIn size={16} /></Link>
+            <button className="icon-button" onClick={() => setTheme(isDark ? "light" : "dark")} title={`Switch to ${isDark ? "light" : "dark"} mode`} aria-label={`Switch to ${isDark ? "light" : "dark"} mode`}>{isDark ? <Sun size={16} /> : <MoonStar size={16} />}</button>
+            {campusUser
+              ? <button className="icon-button" type="button" onClick={signOut} title="Sign out" aria-label="Sign out"><LogOut size={16} /></button>
+              : <Link className="icon-button" href="/login" title="Sign in" aria-label="Sign in"><LogIn size={16} /></Link>}
             <span className="top-separator" />
             <Link className="icon-button" href="/notices" title="Notifications and notices" aria-label="Open notices"><Bell size={16} /></Link>
-            <div className="avatar" aria-label="Guest profile">AS</div>
+            {campusUser && <Link className="avatar" href="/profile" aria-label={`Profile for ${campusUser.label}`}>{campusUser.initials}</Link>}
           </div>
         </header>
+        {authError && <p className="auth-shell-feedback" role="alert">{authError}</p>}
         {menuOpen && (
           <>
             <button
@@ -126,6 +179,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <ShieldCheck size={17} strokeWidth={1.8} />
                 <span>Admin workspace</span>
               </Link>
+              {campusUser
+                ? <button className="mobile-drawer-link mobile-drawer-action" type="button" onClick={() => void signOut()}><LogOut size={17} strokeWidth={1.8} /><span>Sign out</span></button>
+                : <Link className="mobile-drawer-link" href="/login"><LogIn size={17} strokeWidth={1.8} /><span>Sign in</span></Link>}
             </nav>
           </>
         )}
