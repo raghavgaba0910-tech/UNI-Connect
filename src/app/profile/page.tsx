@@ -32,9 +32,22 @@ function parseActivity(value: unknown): ProfileActivityPayload | null {
   return { counts, items };
 }
 
-function metadataName(metadata: unknown): string {
-  if (!isRecord(metadata) || typeof metadata.display_name !== "string") return "";
-  return metadata.display_name.trim();
+function metadataString(metadata: unknown, key: string): string {
+  if (!isRecord(metadata)) return "";
+  const value = metadata[key];
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function metadataInt(metadata: unknown, key: string, min: number, max: number): number | null {
+  if (!isRecord(metadata)) return null;
+  const raw = metadata[key];
+  const parsed = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() ? Number(raw.trim()) : NaN;
+  return Number.isInteger(parsed) && parsed >= min && parsed <= max ? parsed : null;
+}
+
+function userRole(metadata: unknown): string {
+  if (!isRecord(metadata) || typeof metadata.role !== "string") return "student";
+  return metadata.role;
 }
 
 function GuestProfile() {
@@ -64,14 +77,35 @@ export default async function ProfilePage() {
     return <AppShell><GuestProfile /></AppShell>;
   }
 
-  const [{ data: profile, error: profileQueryError }, { data: activityData, error: activityQueryError }] = await Promise.all([
+  const [profileQueryResult, { data: activityData, error: activityQueryError }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("display_name,roll_number,department,year_of_study,is_verified,created_at")
+      .select("display_name,roll_number,department,year_of_study,semester,is_verified,created_at")
       .eq("id", user.id)
       .maybeSingle(),
     supabase.rpc("get_my_profile_activity"),
   ]);
+
+  let profile: {
+    display_name: string | null;
+    roll_number: string | null;
+    department: string | null;
+    year_of_study: number | null;
+    semester?: number | null;
+    is_verified: boolean | null;
+    created_at: string;
+  } | null = profileQueryResult.data;
+  let profileQueryError = profileQueryResult.error;
+
+  if (profileQueryError && (profileQueryError.code === "42703" || profileQueryError.message.includes("semester"))) {
+    const fallback = await supabase
+      .from("profiles")
+      .select("display_name,roll_number,department,year_of_study,is_verified,created_at")
+      .eq("id", user.id)
+      .maybeSingle();
+    profile = fallback.data;
+    profileQueryError = fallback.error;
+  }
 
   const profileError = profileQueryError
     ? "Campus details couldn't load. Check that the profile database migrations are applied."
@@ -80,13 +114,14 @@ export default async function ProfilePage() {
   const activityError = activityQueryError || !parsedActivity
     ? "Activity history couldn't load. Apply supabase/migrations/008_profile_activity.sql in Supabase, then reload."
     : "";
-  const metadataDisplayName = metadataName(user.user_metadata);
+  const metadataDisplayName = metadataString(user.user_metadata, "display_name");
   const displayName = profile?.display_name?.trim() || metadataDisplayName;
+  const rawYear = profile?.year_of_study ?? metadataInt(user.user_metadata, "year_of_study", 1, 5);
   const initialProfile: ProfileFormValues = {
-    displayName: profile?.display_name?.trim() || metadataDisplayName,
-    rollNumber: profile?.roll_number ?? "",
-    department: profile?.department ?? "",
-    yearOfStudy: profile?.year_of_study ?? null,
+    rollNumber: profile?.roll_number ?? metadataString(user.user_metadata, "roll_number"),
+    department: profile?.department ?? metadataString(user.user_metadata, "department"),
+    yearOfStudy: rawYear !== null && rawYear >= 1 && rawYear <= 5 ? rawYear : null,
+    semester: profile?.semester ?? metadataInt(user.user_metadata, "semester", 1, 10),
   };
 
   return (
@@ -94,6 +129,7 @@ export default async function ProfilePage() {
       <ProfileDashboard
         email={user.email ?? ""}
         displayName={displayName}
+        role={userRole(user.app_metadata)}
         emailVerified={Boolean(user.email_confirmed_at)}
         campusVerified={profile?.is_verified === true}
         memberSince={user.created_at}

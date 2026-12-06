@@ -66,8 +66,8 @@ export default function ForgotPasswordPage() {
             <p>{sent ? <>If an account exists for <strong>{email.trim()}</strong>, Supabase sent a recovery link.</> : "We'll email a secure link so you can create a password and sign in without OTP next time."}</p>
           </div>
           {!sent && <form className="auth-form" onSubmit={sendResetLink}>
-            <label className="auth-label" htmlFor="recovery-email">Student email</label>
-            <input id="recovery-email" className="auth-input" type="email" autoComplete="email" autoCapitalize="none" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@coer.ac.in" />
+            <label className="auth-label" htmlFor="recovery-email">Account email</label>
+            <input id="recovery-email" className="auth-input" type="email" autoComplete="email" autoCapitalize="none" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
             {error && <p className="auth-feedback error" role="alert">{error}</p>}
             <button className="auth-submit" type="submit" disabled={busy}>{busy ? "Sending recovery link…" : "Email me a recovery link"} <ArrowRight size={17} /></button>
           </form>}

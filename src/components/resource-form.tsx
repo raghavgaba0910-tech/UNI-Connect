@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, BriefcaseBusiness, HeartHandshake, Home } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { ListingPhotoUpload, uploadListingPhoto } from "@/components/listing-photo-upload";
 
 type ResourceKind = "support" | "accommodation" | "market";
 
@@ -45,50 +46,58 @@ export function ResourceForm({ kind }: { kind: ResourceKind }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const details = config[kind];
   const Icon = kind === "support" ? HeartHandshake : kind === "accommodation" ? Home : BriefcaseBusiness;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const values = new FormData(form);
-    let payload: Record<string, unknown>;
-
-    if (kind === "support") {
-      payload = {
-        type: values.get("type"),
-        category: values.get("category"),
-        message: values.get("message"),
-        isConfidential: true,
-      };
-    } else if (kind === "accommodation") {
-      const deposit = String(values.get("deposit") ?? "").trim();
-      payload = {
-        title: values.get("title"),
-        type: values.get("type"),
-        rent: Number(values.get("rent")),
-        ...(deposit ? { deposit: Number(deposit) } : {}),
-        description: values.get("description"),
-      };
-    } else {
-      payload = {
-        title: values.get("title"),
-        category: values.get("category"),
-        price: Number(values.get("price")),
-        condition: values.get("condition"),
-        description: values.get("description"),
-      };
-    }
-
     setBusy(true);
     setError("");
     try {
+      const values = new FormData(form);
+      let payload: Record<string, unknown>;
+
+      if (kind === "support") {
+        payload = {
+          type: values.get("type"),
+          category: values.get("category"),
+          message: values.get("message"),
+          isConfidential: true,
+        };
+      } else if (kind === "accommodation") {
+        const deposit = String(values.get("deposit") ?? "").trim();
+        payload = {
+          title: values.get("title"),
+          type: values.get("type"),
+          rent: Number(values.get("rent")),
+          ...(deposit ? { deposit: Number(deposit) } : {}),
+          address: values.get("address"),
+          genderPreference: values.get("genderPreference"),
+          roomSharing: values.get("roomSharing"),
+          roomDetails: values.get("roomDetails"),
+          contactName: values.get("contactName"),
+          contactPhone: values.get("contactPhone"),
+          description: values.get("description"),
+        };
+        if (photoFile) payload.imagePath = await uploadListingPhoto(photoFile);
+      } else {
+        payload = {
+          title: values.get("title"),
+          category: values.get("category"),
+          price: Number(values.get("price")),
+          condition: values.get("condition"),
+          description: values.get("description"),
+        };
+      }
+
       const response = await fetch(details.endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const body: unknown = await response.json();
+      const body: unknown = await response.json().catch(() => null);
       if (!response.ok) {
         setError(response.status === 401
           ? "Sign in with your student account before submitting."
@@ -96,9 +105,10 @@ export function ResourceForm({ kind }: { kind: ResourceKind }) {
         return;
       }
       setSubmitted(true);
+      setPhotoFile(null);
       form.reset();
-    } catch {
-      setError("We couldn't reach the server. Check your connection and try again.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "We couldn't reach the server. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -107,7 +117,7 @@ export function ResourceForm({ kind }: { kind: ResourceKind }) {
   return (
     <AppShell>
       <div className="page-content module-page">
-        <Link href={details.backHref} className="text-link"><ArrowLeft size={13} /> Back to {kind === "market" ? "UniMarket" : kind === "support" ? "Student support" : "Stay & share"}</Link>
+        <Link href={details.backHref} className="text-link"><ArrowLeft size={13} /> Back to {kind === "market" ? "UniMarket" : kind === "support" ? "Student support" : "CoLiving"}</Link>
         <div className="eyebrow form-eyebrow"><Icon size={13} /> {details.eyebrow}</div>
         <h1>{details.title}</h1>
         <p className="welcome-copy">{details.intro}</p>
@@ -117,7 +127,7 @@ export function ResourceForm({ kind }: { kind: ResourceKind }) {
             <div className="eyebrow"><span className="live-dot" /> SUBMITTED</div>
             <h2>Thanks for reaching out.</h2>
             <p>{details.success}</p>
-            <Link className="primary-button" href={details.backHref}>Return to {kind === "market" ? "UniMarket" : kind === "support" ? "support" : "Stay & share"} <ArrowRight size={14} /></Link>
+            <Link className="primary-button" href={details.backHref}>Return to {kind === "market" ? "UniMarket" : kind === "support" ? "support" : "CoLiving"} <ArrowRight size={14} /></Link>
           </section>
         ) : (
           <form onSubmit={submit} className="module-item post-form">
@@ -150,9 +160,46 @@ export function ResourceForm({ kind }: { kind: ResourceKind }) {
                   <input name="rent" type="number" min={0} max={10000000} step="1" required className="field-control" placeholder="e.g. 8000" />
                 </label>
               </div>
-              <label className="field-label">Deposit (₹, optional)
-                <input name="deposit" type="number" min={0} max={10000000} step="1" className="field-control" placeholder="If applicable" />
+              <div className="form-grid">
+                <label className="field-label">For
+                  <select name="genderPreference" required className="field-control" defaultValue="both">
+                    <option value="girls">Girls only</option>
+                    <option value="boys">Boys only</option>
+                    <option value="both">Girls and boys</option>
+                  </select>
+                </label>
+                <label className="field-label">Address / locality
+                  <input name="address" required minLength={5} maxLength={250} className="field-control" placeholder="Street or area, nearby landmark, city" />
+                </label>
+              </div>
+              <p className="privacy-hint">The address is shown to signed-in students after approval. Avoid including private access codes.</p>
+              <div className="form-grid">
+                <label className="field-label">Room sharing / occupancy
+                  <select name="roomSharing" required className="field-control" defaultValue="double">
+                    <option value="single">Single room</option>
+                    <option value="double">Double sharing</option>
+                    <option value="triple">Triple sharing</option>
+                    <option value="quad_plus">4+ sharing</option>
+                    <option value="entire">Entire flat</option>
+                  </select>
+                </label>
+                <label className="field-label">Deposit (₹, optional)
+                  <input name="deposit" type="number" min={0} max={10000000} step="1" className="field-control" placeholder="If applicable" />
+                </label>
+              </div>
+              <label className="field-label">Room details &amp; facilities
+                <input name="roomDetails" required minLength={3} maxLength={300} className="field-control" placeholder="e.g. Furnished, attached washroom, AC, Wi-Fi, study desk" />
               </label>
+              <div className="form-grid">
+                <label className="field-label">Contact person
+                  <input name="contactName" required minLength={2} maxLength={100} className="field-control" placeholder="Owner or caretaker name" />
+                </label>
+                <label className="field-label">Contact number
+                  <input name="contactPhone" type="tel" required minLength={7} maxLength={25} className="field-control" placeholder="Phone or WhatsApp number" />
+                </label>
+              </div>
+              <p className="privacy-hint">Room and contact details are shown only to signed-in campus students after verification.</p>
+              <ListingPhotoUpload file={photoFile} onChange={setPhotoFile} />
               <label className="field-label">Details
                 <textarea name="description" maxLength={5000} rows={5} className="field-control" placeholder="Describe amenities, availability, and general location. Avoid personal contact details." />
               </label>

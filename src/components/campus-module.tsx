@@ -2,10 +2,19 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, CircleHelp, Filter, LoaderCircle, MapPin, Plus, Search, ShieldCheck, X } from "lucide-react";
+import Image from "next/image";
+import { ArrowRight, CalendarDays, ChevronDown, ChevronUp, CircleHelp, Filter, LoaderCircle, MapPin, Plus, Search, ShieldCheck, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 
-type RecordItem = { title: string; description: string; category: string; meta: string; tag?: string };
+type RecordItem = {
+  title: string;
+  description: string;
+  category: string;
+  meta: string;
+  tag?: string;
+  imageUrl?: string;
+  extraDetails?: { label: string; value: string }[];
+};
 type ApiRecord = Record<string, unknown>;
 type LiveFeed = "community" | "lost-found" | "notices" | "support" | "accommodation" | "market";
 type ModuleConfig = {
@@ -19,6 +28,14 @@ type ModuleConfig = {
   actionHref?: string;
   liveFeed?: LiveFeed;
   actionEnabled?: boolean;
+};
+
+const roomSharingLabels: Record<string, string> = {
+  single: "Single room",
+  double: "Double sharing",
+  triple: "Triple sharing",
+  quad_plus: "4+ sharing",
+  entire: "Entire flat",
 };
 
 function isApiRecord(value: unknown): value is ApiRecord {
@@ -56,6 +73,7 @@ function mapFeed(feed: LiveFeed, item: ApiRecord): RecordItem {
       category: text(item.type, "Item"),
       meta: `${text(item.location, "COER campus")} · ${formatDate(item.created_at)}`,
       tag: text(item.status, "ACTIVE").toUpperCase(),
+      imageUrl: text(item.image_url) || undefined,
     };
   }
   if (feed === "notices") {
@@ -78,12 +96,32 @@ function mapFeed(feed: LiveFeed, item: ApiRecord): RecordItem {
   }
   if (feed === "accommodation") {
     const rent = typeof item.rent === "number" ? item.rent : Number(item.rent);
+    const deposit = typeof item.deposit === "number" ? item.deposit : Number(item.deposit);
+    const genderPreference = text(item.gender_preference, "both");
+    const genderLabel = genderPreference === "girls" ? "Girls only" : genderPreference === "boys" ? "Boys only" : "Girls & boys";
+    const roomSharing = roomSharingLabels[text(item.room_sharing)] ?? "";
+    const roomDetails = text(item.room_details);
+    const contactName = text(item.contact_name);
+    const contactPhone = text(item.contact_phone);
+    const details = [
+      `₹${Number.isFinite(rent) ? rent.toLocaleString("en-IN") : "—"} / month`,
+      Number.isFinite(deposit) && deposit > 0 ? `Deposit ₹${deposit.toLocaleString("en-IN")}` : "",
+      text(item.address),
+      genderLabel,
+    ].filter(Boolean);
+    const extraDetails: { label: string; value: string }[] = [];
+    const roomSummary = [roomSharing, roomDetails].filter(Boolean).join(" · ");
+    if (roomSummary) extraDetails.push({ label: "Room", value: roomSummary });
+    const contactSummary = [contactName, contactPhone].filter(Boolean).join(" · ");
+    if (contactSummary) extraDetails.push({ label: "Contact", value: contactSummary });
     return {
       title: text(item.title, "Accommodation listing"),
-      description: text(item.description, "Contact the student support desk for listing details."),
+      description: text(item.description, "Contact the listing host for availability and visit timings."),
       category: text(item.type, "Accommodation"),
-      meta: `₹${Number.isFinite(rent) ? rent.toLocaleString("en-IN") : "—"} / month · Verified`,
+      meta: `${details.join(" · ")} · Verified`,
       tag: "VERIFIED",
+      imageUrl: text(item.image_url) || undefined,
+      extraDetails,
     };
   }
   const price = typeof item.price === "number" ? item.price : Number(item.price);
@@ -102,6 +140,7 @@ export function CampusModule({ config }: { config: ModuleConfig }) {
   const [liveRecords, setLiveRecords] = useState<RecordItem[]>([]);
   const [loading, setLoading] = useState(Boolean(config.liveFeed));
   const [loadError, setLoadError] = useState("");
+  const [expandedRecord, setExpandedRecord] = useState<string | null>(null);
 
   useEffect(() => {
     const configuredFeed = config.liveFeed;
@@ -198,7 +237,7 @@ export function CampusModule({ config }: { config: ModuleConfig }) {
       <p className="module-result-count" aria-live="polite">
         {config.liveFeed
           ? `${records.length} current ${records.length === 1 ? "post" : "posts"}`
-          : `${records.length} preview ${records.length === 1 ? "item" : "items"}`}
+          : `${records.length} safety ${records.length === 1 ? "resource" : "resources"}`}
       </p>
       {hasActiveFilters && (
         <button className="clear-filters" type="button" onClick={() => { setQuery(""); setFilter("All"); }}>
@@ -206,18 +245,44 @@ export function CampusModule({ config }: { config: ModuleConfig }) {
         </button>
       )}
     </div>}
-    <div className="module-list">
+    <div className={`module-list${config.liveFeed === "notices" ? " module-list-notices" : ""}`}>
       {loading && <div className="panel empty-state" role="status"><LoaderCircle className="loading-icon" size={19} />Loading current campus posts…</div>}
       {loadError && <div className="panel empty-state feed-error" role="alert">
         <CircleHelp size={19} style={{ display: "block", margin: "0 auto 9px" }} />
         <p>{loadError}</p>
         {loadError.startsWith("Sign in") && <Link className="text-link" href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/" : window.location.pathname)}`}>Sign in to continue <ArrowRight size={12} /></Link>}
       </div>}
-      {!loading && !loadError && records.map((record) => <article className="module-item" key={`${record.title}-${record.meta}`}>
-        <div className="module-item-heading"><h3>{record.title}</h3>{record.tag && <span className="badge academic">{record.tag}</span>}</div>
-        <p>{record.description}</p>
-        <div className="module-meta"><CalendarDays size={13} />{record.meta}<span>·</span><MapPin size={13} />COER campus</div>
-      </article>)}
+      {!loading && !loadError && records.map((record) => {
+        const recordKey = `${record.title}-${record.meta}`;
+        const expanded = expandedRecord === recordKey;
+        const noticePriority = record.tag?.toLowerCase() ?? "normal";
+        return <article className={`module-item campus-post-card${config.liveFeed === "notices" ? " notice-board-card" : ""}`} key={recordKey}>
+          {record.imageUrl && <Image className="campus-post-image" src={record.imageUrl} alt={record.title} width={900} height={520} unoptimized />}
+          <div className="campus-post-body">
+            <div className="campus-post-kicker">
+              <span>{record.category}</span>
+              {record.tag && <span className={`badge ${noticePriority === "urgent" ? "urgent" : noticePriority === "important" ? "important" : "academic"}`}>{record.tag}</span>}
+            </div>
+            <h3>{record.title}</h3>
+            <p className={`campus-post-description${expanded ? " expanded" : ""}`}>{record.description}</p>
+            {record.description.length > 180 && <button className="post-expand-button" type="button" aria-expanded={expanded} onClick={() => setExpandedRecord(expanded ? null : recordKey)}>
+              {expanded ? "Show less" : config.liveFeed === "notices" ? "Read full notice" : "Read more"}
+              {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            </button>}
+            {record.extraDetails && record.extraDetails.length > 0 && (
+              <dl className="campus-post-details">
+                {record.extraDetails.map((detail) => (
+                  <div key={detail.label}>
+                    <dt>{detail.label}</dt>
+                    <dd>{detail.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            <div className="module-meta"><CalendarDays size={13} />{record.meta}{config.liveFeed === "community" || config.liveFeed === "lost-found" ? <><span>·</span><MapPin size={13} />COER campus</> : null}</div>
+          </div>
+        </article>;
+      })}
       {!loading && !loadError && records.length === 0 && <div className="panel empty-state"><CircleHelp size={19} style={{ display: "block", margin: "0 auto 9px" }} />{config.liveFeed
         ? config.liveFeed === "accommodation"
           ? "No verified listings are available just yet."

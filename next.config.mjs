@@ -59,7 +59,7 @@ const nextConfig = {
         headers: [
           {
             key: "Access-Control-Allow-Methods",
-            value: "GET, POST, OPTIONS",
+            value: "GET, POST, PATCH, OPTIONS",
           },
           {
             key: "Access-Control-Allow-Headers",

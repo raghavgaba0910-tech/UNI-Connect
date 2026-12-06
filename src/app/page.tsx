@@ -9,8 +9,15 @@ const services = [
   { title: "Lost & found", detail: "Help campus essentials find their way home.", href: "/lost-found", icon: PackageSearch, color: "#e5eff0", ink: "#467579" },
   { title: "Notice board", detail: "Keep up with dates, opportunities, and campus news.", href: "/notices", icon: Megaphone, color: "#fff1d1", ink: "#9b7326" },
   { title: "Student support", detail: "Get guidance for wellbeing and your next step.", href: "/support", icon: HeartHandshake, color: "#fff1d1", ink: "#9b7326" },
-  { title: "Stay & share", detail: "Explore student housing and local recommendations.", href: "/accommodation", icon: Compass, color: "#e5eff0", ink: "#467579" },
+  { title: "CoLiving", detail: "Explore verified student housing and local recommendations.", href: "/accommodation", icon: Compass, color: "#e5eff0", ink: "#467579" },
   { title: "UniMarket", detail: "Find useful student-to-student items.", href: "/market", icon: BriefcaseBusiness, color: "#eee9f8", ink: "#7168b4" },
+];
+
+const campusJourney = [
+  { step: "01", title: "Find your people", detail: "Meet collaborators, swap ideas, and get study help in Community Connect.", href: "/community", icon: UsersRound },
+  { step: "02", title: "Stay in the loop", detail: "Catch important campus notices, dates, and opportunities before they pass.", href: "/notices", icon: Megaphone },
+  { step: "03", title: "Get support", detail: "Share a concern privately or request wellbeing and career guidance.", href: "/support", icon: HeartHandshake },
+  { step: "04", title: "Make life easier", detail: "Reconnect lost items, explore CoLiving, and pass useful finds along.", href: "/lost-found", icon: PackageSearch },
 ];
 
 export default function HomePage() {
@@ -43,6 +50,16 @@ export default function HomePage() {
       <div className="section-head"><div><h2 id="services-title">Your campus, sorted</h2><p>Pick up where you left off or try something new.</p></div><span className="module-count">7 CAMPUS SERVICES</span></div>
       <div className="service-grid">{services.map(({ title, detail, href, icon: Icon, color, ink }) => <Link className="service-card" href={href} key={title}>
         <ArrowUpRight className="service-arrow" /><div className="service-icon" style={{ background: color, color: ink }}><Icon /></div><h3>{title}</h3><p>{detail}</p>
+      </Link>)}</div>
+    </section>
+
+    <section className="campus-journey" aria-labelledby="journey-title">
+      <div className="campus-journey-heading">
+        <div><div className="eyebrow"><span className="live-dot" /> THE UNICONNECT STORY</div><h2 id="journey-title">One campus. Every chapter.</h2><p>From your first question to your next opportunity, find your way around campus life.</p></div>
+        <Link className="text-link" href="/notices">Explore campus <ArrowRight size={13} /></Link>
+      </div>
+      <div className="campus-journey-grid">{campusJourney.map(({ step, title, detail, href, icon: Icon }) => <Link className="campus-journey-card" href={href} key={step}>
+        <span className="journey-step">{step}</span><div className="journey-icon"><Icon size={18} /></div><h3>{title}</h3><p>{detail}</p><ArrowRight className="journey-arrow" size={15} />
       </Link>)}</div>
     </section>
 

@@ -11,7 +11,12 @@ const postInput = z.object({
   description: z.string().trim().min(5, "Description must be at least 5 characters").max(3000, "Description cannot exceed 3000 characters"),
   location: z.string().trim().min(2, "Location must be at least 2 characters").max(200, "Location cannot exceed 200 characters"),
   incidentDate: z.string().date("Invalid date format").optional(),
+  imagePath: z.string().max(100).optional(),
 });
+
+function isOwnedImagePath(path: string | undefined, userId: string): path is string {
+  return Boolean(path && path.startsWith(`${userId}/`) && /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/.test(path));
+}
 
 export async function GET(request: Request) {
   const rateLimitResponse = enforceRateLimit(request, { limit: 60, windowMs: 60 * 1000, prefix: "lost-found-get" });
@@ -25,13 +30,17 @@ export async function GET(request: Request) {
 
   const { data, error } = await supabase
     .from("lost_found_posts")
-    .select("id,type,item_name,category,description,location,incident_date,status,is_claimed,created_at")
+    .select("id,type,item_name,category,description,location,incident_date,status,is_claimed,image_path,created_at")
     .eq("status", "active")
     .order("created_at", { ascending: false });
 
   if (error) return NextResponse.json({ error: "Unable to load lost and found posts." }, { status: 400 });
 
-  return NextResponse.json({ posts: data });
+  const posts = data.map((post) => ({
+    ...post,
+    image_url: post.image_path ? supabase.storage.from("campus-listing-images").getPublicUrl(post.image_path).data.publicUrl : null,
+  }));
+  return NextResponse.json({ posts });
 }
 
 export async function POST(request: Request) {
@@ -54,6 +63,9 @@ export async function POST(request: Request) {
   }
 
   const input = parsed.data;
+  if (input.imagePath && !isOwnedImagePath(input.imagePath, user.id)) {
+    return NextResponse.json({ error: "The selected image does not belong to this account." }, { status: 400 });
+  }
 
   // Sanitize fields against XSS
   const cleanItemName = sanitizeText(input.itemName);
@@ -71,13 +83,19 @@ export async function POST(request: Request) {
       description: cleanDescription,
       location: cleanLocation,
       incident_date: input.incidentDate,
+      image_path: input.imagePath ?? null,
     })
-    .select("id,type,item_name,category,location,incident_date,status,created_at")
+    .select("id,type,item_name,category,location,incident_date,status,image_path,created_at")
     .single();
 
   if (error || !data) {
     return NextResponse.json({ error: "The item could not be posted." }, { status: 400 });
   }
 
-  return NextResponse.json({ post: data }, { status: 201 });
+  return NextResponse.json({
+    post: {
+      ...data,
+      image_url: data.image_path ? supabase.storage.from("campus-listing-images").getPublicUrl(data.image_path).data.publicUrl : null,
+    },
+  }, { status: 201 });
 }

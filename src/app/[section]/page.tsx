@@ -42,7 +42,7 @@ const modules = {
     records: [],
   },
   accommodation: {
-    eyebrow: "A place to feel at home", title: "Stay & share", intro: "Browse campus-reviewed accommodation listings or submit a property for verification.", action: "Add a listing", actionHref: "/accommodation/new", search: "Search accommodation types", signedInRequired: true, liveFeed: "accommodation",
+    eyebrow: "A place to feel at home", title: "CoLiving", intro: "Browse campus-reviewed rooms, hostels, and PG listings or submit a property for verification.", action: "Add a listing", actionHref: "/accommodation/new", search: "Search accommodation types", signedInRequired: true, liveFeed: "accommodation",
     records: [],
   },
   market: {

@@ -7,7 +7,8 @@ export async function middleware(request: NextRequest) {
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const path = request.nextUrl.pathname;
 
-  const isAdminRoute = path.startsWith("/admin");
+  const isAdminLoginRoute = path === "/admin/login" || path.startsWith("/admin/login/");
+  const isAdminRoute = path.startsWith("/admin") && !isAdminLoginRoute;
   const isProfileRoute = path.startsWith("/profile");
   const isProtectedRoute = isAdminRoute || isProfileRoute;
 
@@ -17,7 +18,8 @@ export async function middleware(request: NextRequest) {
   if (!url || !anonKey) {
     if (isProtectedRoute) {
       const destination = request.nextUrl.clone();
-      destination.pathname = "/login";
+      destination.pathname = isAdminRoute ? "/admin/login" : "/login";
+      if (isAdminRoute) destination.searchParams.set("issue", "setup");
       return NextResponse.redirect(destination);
     }
     return response;
@@ -44,10 +46,14 @@ export async function middleware(request: NextRequest) {
   if (isProtectedRoute) {
     if (error || !user) {
       const destination = request.nextUrl.clone();
-      destination.pathname = "/login";
-      // Prevent open-redirect vulnerabilities: only set local relative path
-      const safeNext = path.startsWith("/") && !path.startsWith("//") ? path : "/";
-      destination.searchParams.set("next", safeNext);
+      if (isAdminRoute) {
+        destination.pathname = "/admin/login";
+      } else {
+        destination.pathname = "/login";
+        // Prevent open-redirect vulnerabilities: only set local relative path
+        const safeNext = path.startsWith("/") && !path.startsWith("//") ? path : "/";
+        destination.searchParams.set("next", safeNext);
+      }
       return NextResponse.redirect(destination);
     }
 
@@ -60,10 +66,10 @@ export async function middleware(request: NextRequest) {
           : null;
 
       if (role !== "admin") {
-        // Forbidden: redirect non-admin users safely away to home
+        // Forbidden: send non-admin users to the admin sign-in prompt with an explicit message
         const destination = request.nextUrl.clone();
-        destination.pathname = "/";
-        destination.search = "";
+        destination.pathname = "/admin/login";
+        destination.search = "?issue=unauthorized";
         return NextResponse.redirect(destination);
       }
     }

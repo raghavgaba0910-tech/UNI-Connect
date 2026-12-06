@@ -9,14 +9,14 @@ export default async function AdminPage() {
   const supabase = getSupabaseServerClient();
 
   if (!supabase) {
-    redirect("/login");
+    redirect("/admin/login?issue=setup");
   }
 
   const user = await getAuthenticatedUser(supabase);
 
   // Strict server-side verification: unauthorized users cannot view this page
   if (!user) {
-    redirect("/login?next=/admin");
+    redirect("/admin/login");
   }
 
   if (user.role !== "admin") {
@@ -25,22 +25,24 @@ export default async function AdminPage() {
         <div className="page-content module-page">
           <div className="eyebrow"><ShieldCheck size={13} /> ADMIN ACCESS</div>
           <h1>This account isn&apos;t an administrator.</h1>
-          <p className="welcome-copy">Admin access must be provisioned by a trusted project owner. If you believe this is a mistake, contact the UniConnect administrator.</p>
-          <Link className="primary-button" href="/">Return to campus</Link>
+          <p className="welcome-copy">Admin access must be provisioned by a trusted project owner. Use an authorized account or contact the UniConnect administrator.</p>
+          <Link className="primary-button" href="/admin/login?issue=unauthorized">Sign in with an admin account</Link>
+          <Link className="text-link" href="/">Return to campus</Link>
         </div>
       </AppShell>
     );
   }
 
-  const [complaints, supportRequests, profiles, draftNotices] = await Promise.all([
+  const [complaints, supportRequests, profiles, draftNotices, accommodation] = await Promise.all([
     supabase.from("complaints").select("id", { count: "exact", head: true }).in("status", ["submitted", "under_review", "in_progress"]),
     supabase.from("support_requests").select("id", { count: "exact", head: true }).in("status", ["pending", "assigned", "in_progress"]),
     supabase.from("profiles").select("id", { count: "exact", head: true }),
     supabase.from("notices").select("id", { count: "exact", head: true }).eq("is_published", false),
+    supabase.from("accommodation_listings").select("id", { count: "exact", head: true }).eq("is_verified", false).eq("status", "active"),
   ]);
   const countText = (result: { count: number | null; error: { message: string } | null }) =>
     result.error ? "Unavailable" : String(result.count ?? 0);
-  const hasCountError = [complaints, supportRequests, profiles, draftNotices].some((result) => result.error);
+  const hasCountError = [complaints, supportRequests, profiles, draftNotices, accommodation].some((result) => result.error);
   return (
     <AppShell>
       <div className="page-content module-page">
@@ -89,6 +91,13 @@ export default async function AdminPage() {
             </div>
             <h3>{countText(draftNotices)}</h3>
             <p>Unpublished notices</p>
+          </div>
+          <div className="service-card">
+            <div className="service-icon" style={{ background: "#e5eff0", color: "#467579" }}>
+              <ShieldCheck />
+            </div>
+            <h3>{countText(accommodation)}</h3>
+            <p>CoLiving listings awaiting review</p>
           </div>
         </div>
 

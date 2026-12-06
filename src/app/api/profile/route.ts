@@ -5,10 +5,10 @@ import { sanitizeText } from "@/lib/sanitize";
 import { getAuthenticatedUser, getSupabaseServerClient } from "@/lib/supabase/server";
 
 const profileInput = z.object({
-  displayName: z.string().trim().min(2).max(100),
   rollNumber: z.string().trim().max(40).default(""),
   department: z.string().trim().max(100).default(""),
-  yearOfStudy: z.number().int().min(1).max(8).nullable(),
+  yearOfStudy: z.number().int().min(1).max(5).nullable(),
+  semester: z.number().int().min(1).max(10).nullable().optional().default(null),
 });
 
 export async function PATCH(request: Request) {
@@ -31,14 +31,11 @@ export async function PATCH(request: Request) {
   }
 
   const profile = {
-    display_name: sanitizeText(parsed.data.displayName),
     roll_number: sanitizeText(parsed.data.rollNumber) || null,
     department: sanitizeText(parsed.data.department) || null,
     year_of_study: parsed.data.yearOfStudy,
+    semester: parsed.data.semester,
   };
-  if (profile.display_name.length < 2) {
-    return NextResponse.json({ error: "Enter a name with at least 2 characters." }, { status: 400 });
-  }
 
   const { data: existing, error: lookupError } = await supabase
     .from("profiles")
@@ -51,11 +48,31 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "We couldn't load your profile for updating." }, { status: 500 });
   }
 
-  const result = existing
-    ? await supabase.from("profiles").update(profile).eq("id", user.id)
-    : await supabase.from("profiles").insert({ id: user.id, ...profile });
+  if (!existing) {
+    return NextResponse.json({ error: "Your registration profile is missing. Contact the campus administrator to restore it." }, { status: 409 });
+  }
+  const result = await supabase.from("profiles").update(profile).eq("id", user.id);
 
   if (result.error) {
+    const missingSemesterColumn = result.error.code === "42703" || result.error.message?.includes("semester");
+    if (missingSemesterColumn) {
+      const legacyResult = await supabase
+        .from("profiles")
+        .update({
+          roll_number: profile.roll_number,
+          department: profile.department,
+          year_of_study: profile.year_of_study,
+        })
+        .eq("id", user.id);
+
+      if (!legacyResult.error) {
+        return NextResponse.json({
+          profile: { ...profile, semester: null },
+          warning: "Details saved, except semester — apply migration 014_profile_semester_and_year_limit.sql in Supabase to store semester.",
+        });
+      }
+    }
+
     console.error("Profile update failed", result.error);
     if (result.error.code === "23505") {
       return NextResponse.json({ error: "That roll number is already linked to another profile." }, { status: 409 });

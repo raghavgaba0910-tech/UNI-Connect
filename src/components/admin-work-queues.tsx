@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { AlertCircle, Megaphone, RefreshCw, ShieldCheck } from "lucide-react";
 
 type ComplaintItem = {
@@ -37,10 +38,37 @@ type SupportItem = {
   created_at: string;
 };
 
+type AccommodationItem = {
+  id: string;
+  title: string;
+  type: string;
+  rent: number;
+  deposit: number | null;
+  address: string;
+  gender_preference: "girls" | "boys" | "both";
+  room_sharing?: string;
+  room_details?: string;
+  contact_name?: string;
+  contact_phone?: string;
+  description: string;
+  image_url: string | null;
+  status: string;
+  created_at: string;
+};
+
+const roomSharingLabels: Record<string, string> = {
+  single: "Single room",
+  double: "Double sharing",
+  triple: "Triple sharing",
+  quad_plus: "4+ sharing",
+  entire: "Entire flat",
+};
+
 type QueueData = {
   complaints: ComplaintItem[];
   community: CommunityItem[];
   support: SupportItem[];
+  accommodation: AccommodationItem[];
 };
 
 type QueueName = keyof QueueData;
@@ -65,6 +93,10 @@ const statusOptions: Record<QueueName, { value: string; label: string }[]> = {
     { value: "in_progress", label: "In progress" },
     { value: "resolved", label: "Resolved" },
     { value: "closed", label: "Closed" },
+  ],
+  accommodation: [
+    { value: "approve", label: "Approve" },
+    { value: "reject", label: "Reject" },
   ],
 };
 
@@ -136,7 +168,7 @@ export function AdminWorkQueues() {
       <div className="section-head">
         <div>
           <h2 id="admin-queues-title">Actionable work queues</h2>
-          <p>Review reports, moderate community posts, and manage student support requests.</p>
+          <p>Review reports, moderate community posts, manage support requests, and verify CoLiving listings.</p>
         </div>
         <div className="admin-queue-tools">
           <Link className="primary-button admin-notice-action" href="/notices/new"><Megaphone size={14} /> Create notice</Link>
@@ -156,6 +188,7 @@ export function AdminWorkQueues() {
           <QueueSection title="Concerns & reports" queue="complaints" items={queues.complaints} busyItem={busyItem} onUpdate={updateStatus} />
           <QueueSection title="Community moderation" queue="community" items={queues.community} busyItem={busyItem} onUpdate={updateStatus} />
           <QueueSection title="Student support" queue="support" items={queues.support} busyItem={busyItem} onUpdate={updateStatus} />
+          <QueueSection title="CoLiving approvals" queue="accommodation" items={queues.accommodation} busyItem={busyItem} onUpdate={updateStatus} />
         </div>
       )}
     </section>
@@ -171,7 +204,7 @@ function QueueSection({
 }: {
   title: string;
   queue: QueueName;
-  items: Array<ComplaintItem | CommunityItem | SupportItem>;
+  items: Array<ComplaintItem | CommunityItem | SupportItem | AccommodationItem>;
   busyItem: string;
   onUpdate: (event: FormEvent<HTMLFormElement>, queue: QueueName, id: string) => Promise<void>;
 }) {
@@ -186,22 +219,53 @@ function QueueSection({
           ? `Ref ${item.reference_code} · ${item.category}`
           : "anonymous_alias" in item
             ? `${item.anonymous_alias} · ${item.category}`
-            : `${item.type} · ${item.category}${"is_confidential" in item && item.is_confidential ? " · confidential" : ""}`;
+            : "gender_preference" in item
+              ? `${item.type} · ${item.gender_preference === "both" ? "Girls & boys" : `${item.gender_preference} only`}`
+              : `${item.type} · ${item.category}${"is_confidential" in item && item.is_confidential ? " · confidential" : ""}`;
         const titleText = "title" in item ? item.title : "Student support request";
+        const accommodation = "gender_preference" in item ? item : null;
         return (
           <article className="admin-queue-card" key={key}>
             <div className="admin-queue-card-meta"><span>{label}</span><time dateTime={item.created_at}>{formatDate(item.created_at)}</time></div>
+            {accommodation?.image_url && <Image className="admin-queue-image" src={accommodation.image_url} alt="" width={600} height={360} unoptimized />}
             <h4>{titleText}</h4>
             <p className="admin-queue-description">{detail}</p>
+            {accommodation && <>
+              <p className="admin-queue-location">Address: {accommodation.address}</p>
+              <p className="admin-queue-location">Rent: ₹{accommodation.rent.toLocaleString("en-IN")}{accommodation.deposit ? ` · Deposit: ₹${accommodation.deposit.toLocaleString("en-IN")}` : ""}</p>
+              {(accommodation.room_sharing || accommodation.room_details) && (
+                <p className="admin-queue-location">
+                  Room: {[accommodation.room_sharing ? roomSharingLabels[accommodation.room_sharing] ?? accommodation.room_sharing : "", accommodation.room_details].filter(Boolean).join(" · ")}
+                </p>
+              )}
+              {(accommodation.contact_name || accommodation.contact_phone) && (
+                <p className="admin-queue-location">
+                  Contact: {[accommodation.contact_name, accommodation.contact_phone].filter(Boolean).join(" · ")}
+                </p>
+              )}
+            </>}
             {"location" in item && item.location && <p className="admin-queue-location">Location: {item.location}</p>}
-            <form className="admin-queue-actions" onSubmit={(event) => void onUpdate(event, queue, item.id)}>
-              <label className="sr-only" htmlFor={`status-${key}`}>Status for {titleText}</label>
-              <select id={`status-${key}`} name="status" defaultValue={item.status} aria-label={`Status for ${titleText}`}>
-                {statusOptions[queue].map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
-              </select>
-              <button type="submit" disabled={busyItem === key}>{busyItem === key ? "Saving…" : "Save status"}</button>
-            </form>
-            <span className="admin-queue-current">Current: {formatStatus(item.status)}</span>
+            {accommodation ? (
+              <div className="admin-queue-actions">
+                <form onSubmit={(event) => void onUpdate(event, queue, item.id)}>
+                  <input type="hidden" name="status" value="approve" />
+                  <button type="submit" disabled={busyItem === key}>{busyItem === key ? "Saving…" : "Approve listing"}</button>
+                </form>
+                <form onSubmit={(event) => void onUpdate(event, queue, item.id)}>
+                  <input type="hidden" name="status" value="reject" />
+                  <button type="submit" disabled={busyItem === key}>Reject</button>
+                </form>
+              </div>
+            ) : (
+              <form className="admin-queue-actions" onSubmit={(event) => void onUpdate(event, queue, item.id)}>
+                <label className="sr-only" htmlFor={`status-${key}`}>Status for {titleText}</label>
+                <select id={`status-${key}`} name="status" defaultValue={item.status} aria-label={`Status for ${titleText}`}>
+                  {statusOptions[queue].map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
+                </select>
+                <button type="submit" disabled={busyItem === key}>{busyItem === key ? "Saving…" : "Save status"}</button>
+              </form>
+            )}
+            {!accommodation && <span className="admin-queue-current">Current: {formatStatus(item.status)}</span>}
           </article>
         );
       })}

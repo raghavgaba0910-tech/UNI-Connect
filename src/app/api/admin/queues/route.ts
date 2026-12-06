@@ -7,6 +7,7 @@ const updateInput = z.discriminatedUnion("queue", [
   z.object({ queue: z.literal("complaints"), id: z.string().uuid(), status: z.enum(["submitted", "under_review", "in_progress", "resolved", "closed"]) }),
   z.object({ queue: z.literal("community"), id: z.string().uuid(), status: z.enum(["open", "in_progress", "closed", "hidden"]) }),
   z.object({ queue: z.literal("support"), id: z.string().uuid(), status: z.enum(["pending", "assigned", "in_progress", "resolved", "closed"]) }),
+  z.object({ queue: z.literal("accommodation"), id: z.string().uuid(), status: z.enum(["approve", "reject"]) }),
 ]);
 
 async function getAdminClient() {
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
   const access = await getAdminClient();
   if ("response" in access) return access.response;
 
-  const [complaints, community, support] = await Promise.all([
+  const [complaints, community, support, accommodationPrimary] = await Promise.all([
     access.supabase.from("complaints")
       .select("id,reference_code,category,title,description,location,incident_date,status,created_at")
       .order("created_at", { ascending: false }).limit(50),
@@ -36,15 +37,33 @@ export async function GET(request: Request) {
     access.supabase.from("support_requests")
       .select("id,type,category,message,status,is_confidential,created_at")
       .order("created_at", { ascending: false }).limit(50),
+    access.supabase.from("accommodation_listings")
+      .select("id,title,type,rent,deposit,address,gender_preference,room_sharing,room_details,contact_name,contact_phone,description,image_path,status,created_at")
+      .eq("is_verified", false).eq("status", "active")
+      .order("created_at", { ascending: false }).limit(50),
   ]);
 
-  if (complaints.error || community.error || support.error) {
+  let accommodation: { data: Array<Record<string, unknown> & { image_path?: string | null }> | null; error: { code?: string; message: string } | null } = accommodationPrimary;
+  if (accommodation.error && (accommodation.error.code === "42703" || accommodation.error.message.includes("room_sharing") || accommodation.error.message.includes("contact_name"))) {
+    accommodation = await access.supabase.from("accommodation_listings")
+      .select("id,title,type,rent,deposit,address,gender_preference,description,image_path,status,created_at")
+      .eq("is_verified", false).eq("status", "active")
+      .order("created_at", { ascending: false }).limit(50);
+  }
+
+  if (complaints.error || community.error || support.error || accommodation.error || !accommodation.data) {
     return NextResponse.json({ error: "Unable to load admin queues. Check database permissions and migrations." }, { status: 500 });
   }
   return NextResponse.json({
     complaints: complaints.data,
     community: community.data,
     support: support.data,
+    accommodation: accommodation.data.map((listing) => ({
+      ...listing,
+      image_url: listing.image_path
+        ? access.supabase.storage.from("campus-listing-images").getPublicUrl(listing.image_path).data.publicUrl
+        : null,
+    })),
   });
 }
 
@@ -62,6 +81,15 @@ export async function PATCH(request: Request) {
   }
 
   const { queue, id, status } = parsed.data;
+  if (queue === "accommodation") {
+    const { data, error } = await access.supabase.rpc("review_accommodation_listing", {
+      p_listing_id: id,
+      p_approve: status === "approve",
+    });
+    if (error) return NextResponse.json({ error: "The accommodation review could not be saved." }, { status: 500 });
+    return NextResponse.json({ item: data });
+  }
+
   const table = queue === "complaints" ? "complaints" : queue === "community" ? "help_requests" : "support_requests";
   const { data, error } = await access.supabase
     .from(table)

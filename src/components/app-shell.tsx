@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
+import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import { Bell, BookOpen, BriefcaseBusiness, Compass, HeartHandshake, Home, LogIn, LogOut, Menu, Megaphone, MoonStar, PackageSearch, ShieldAlert, ShieldCheck, Sun, UserRound, UsersRound, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -17,18 +18,20 @@ const navigation: { label: string; href: string; icon: LucideIcon }[] = [
   { label: "Lost & found", href: "/lost-found", icon: PackageSearch },
   { label: "Notice board", href: "/notices", icon: Megaphone },
   { label: "Student support", href: "/support", icon: HeartHandshake },
-  { label: "Stay & share", href: "/accommodation", icon: Compass },
+  { label: "CoLiving", href: "/accommodation", icon: Compass },
   { label: "UniMarket", href: "/market", icon: BriefcaseBusiness },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { theme, setTheme } = useTheme();
   const reduceMotion = useReducedMotion();
   const [mounted, setMounted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [campusUser, setCampusUser] = useState<{ label: string; initials: string } | null>(null);
+  const [campusUser, setCampusUser] = useState<{ label: string; initials: string; role: string } | null>(null);
   const [authError, setAuthError] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
   const activeHref = pathname === "/" ? "/" : `/${pathname.split("/")[1]}`;
   const isDark = mounted && theme === "dark";
 
@@ -55,7 +58,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       const initials = displayName
         ? displayName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()
         : (user.email?.slice(0, 2) ?? "UC").toUpperCase();
-      setCampusUser({ label, initials });
+      const appMeta = user.app_metadata;
+      const role = appMeta && typeof appMeta === "object" && "role" in appMeta && typeof appMeta.role === "string"
+        ? appMeta.role
+        : "student";
+      setCampusUser({ label, initials, role });
     });
 
     return () => subscription.unsubscribe();
@@ -82,6 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [menuOpen]);
 
   async function signOut() {
+    if (signingOut) return;
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
       setAuthError("Sign-out is unavailable because Supabase is not configured.");
@@ -89,11 +97,19 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
 
     setAuthError("");
+    setSigningOut(true);
     try {
       const { error } = await supabase.auth.signOut();
-      if (error) setAuthError("We couldn't sign you out. Please try again.");
+      if (error) {
+        setAuthError("We couldn't sign you out. Please try again.");
+        return;
+      }
+      router.replace("/login");
+      router.refresh();
     } catch {
       setAuthError("We couldn't reach the sign-in service. Please try again.");
+    } finally {
+      setSigningOut(false);
     }
   }
 
@@ -119,7 +135,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link className={`nav-link${activeHref === "/profile" ? " active" : ""}`} href="/profile"><UserRound className="nav-icon" /><span>My profile</span></Link>
           <Link className={`nav-link${activeHref === "/admin" ? " active" : ""}`} href="/admin"><ShieldCheck className="nav-icon" /><span>Admin workspace</span></Link>
           <div className="campus-card"><p>Connected campus</p><strong>COER University · Roorkee</strong></div>
-          <div className="profile-mini"><div className="avatar">{campusUser?.initials ?? "UC"}</div><div><strong>{campusUser?.label ?? "Campus guest"}</strong><span>{campusUser ? "Signed in" : "Explore as a guest"}</span></div></div>
+          <div className="profile-mini"><div className="avatar">{campusUser?.initials ?? "UC"}</div><div><strong>{campusUser?.label ?? "Campus guest"}</strong><span>{campusUser ? (campusUser.role === "admin" ? "Administrator" : "Signed in") : "Explore as a guest"}</span></div></div>
         </div>
       </aside>
       <main className="main-area">
@@ -142,7 +158,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="top-actions">
             <button className="icon-button" onClick={() => setTheme(isDark ? "light" : "dark")} title={`Switch to ${isDark ? "light" : "dark"} mode`} aria-label={`Switch to ${isDark ? "light" : "dark"} mode`}>{isDark ? <Sun size={16} /> : <MoonStar size={16} />}</button>
             {campusUser
-              ? <button className="icon-button" type="button" onClick={signOut} title="Sign out" aria-label="Sign out"><LogOut size={16} /></button>
+              ? <button className="sign-out-button" type="button" onClick={() => void signOut()} disabled={signingOut} title="Sign out" aria-label="Sign out"><LogOut size={16} /><span>{signingOut ? "Signing out…" : "Sign out"}</span></button>
               : <Link className="icon-button" href="/login" title="Sign in" aria-label="Sign in"><LogIn size={16} /></Link>}
             <span className="top-separator" />
             <Link className="icon-button" href="/notices" title="Notifications and notices" aria-label="Open notices"><Bell size={16} /></Link>
@@ -180,7 +196,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span>Admin workspace</span>
               </Link>
               {campusUser
-                ? <button className="mobile-drawer-link mobile-drawer-action" type="button" onClick={() => void signOut()}><LogOut size={17} strokeWidth={1.8} /><span>Sign out</span></button>
+                ? <button className="mobile-drawer-link mobile-drawer-action" type="button" onClick={() => void signOut()} disabled={signingOut}><LogOut size={17} strokeWidth={1.8} /><span>{signingOut ? "Signing out…" : "Sign out"}</span></button>
                 : <Link className="mobile-drawer-link" href="/login"><LogIn size={17} strokeWidth={1.8} /><span>Sign in</span></Link>}
             </nav>
           </>
