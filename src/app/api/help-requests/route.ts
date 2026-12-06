@@ -6,7 +6,7 @@ import { sanitizeText } from "@/lib/sanitize";
 import { getAuthenticatedUser, getSupabaseServerClient } from "@/lib/supabase/server";
 
 const helpInput = z.object({
-  type: z.enum(["help", "collaboration"]),
+  type: z.enum(["conversation", "thoughts", "help", "collaboration"]),
   title: z.string().trim().min(4, "Title must be at least 4 characters").max(140, "Title cannot exceed 140 characters"),
   description: z.string().trim().min(10, "Description must be at least 10 characters").max(5000, "Description cannot exceed 5000 characters"),
   category: z.string().trim().min(2, "Category must be at least 2 characters").max(60, "Category cannot exceed 60 characters"),
@@ -82,7 +82,15 @@ export async function POST(request: Request) {
     .single();
 
   if (error || !data) {
-    return NextResponse.json({ error: "The post could not be created." }, { status: 400 });
+    const missingEnumValue = error?.code === "22P02" || error?.message?.includes("help_type");
+    return NextResponse.json(
+      {
+        error: missingEnumValue
+          ? "Conversation and thoughts options require migration 018 in Supabase."
+          : "The post could not be created.",
+      },
+      { status: missingEnumValue ? 500 : 400 }
+    );
   }
 
   return NextResponse.json({ request: data }, { status: 201 });

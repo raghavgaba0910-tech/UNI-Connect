@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, CalendarDays, ChevronDown, ChevronUp, CircleHelp, Filter, LoaderCircle, MapPin, Plus, Search, ShieldCheck, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { CampusHospitalBanner } from "@/components/campus-hospital-banner";
 
 type RecordItem = {
   title: string;
@@ -30,12 +31,26 @@ type ModuleConfig = {
   actionEnabled?: boolean;
 };
 
+const communityTypeLabels: Record<string, string> = {
+  conversation: "Campus chat",
+  thoughts: "Thoughts & ideas",
+  help: "Study & help",
+  collaboration: "Collaboration",
+};
+
 const roomSharingLabels: Record<string, string> = {
   single: "Single room",
   double: "Double sharing",
   triple: "Triple sharing",
   quad_plus: "4+ sharing",
   entire: "Entire flat",
+};
+
+const supportTypeLabels: Record<string, string> = {
+  counselling: "Mental health & counselling",
+  medicines: "Medicines",
+  hospital: "Hospital & medical help",
+  career: "Career & mentoring",
 };
 
 function isApiRecord(value: unknown): value is ApiRecord {
@@ -56,17 +71,19 @@ function formatDate(value: unknown): string {
 
 function mapFeed(feed: LiveFeed, item: ApiRecord): RecordItem {
   if (feed === "community") {
+    const postType = text(item.type, "conversation");
     return {
       title: text(item.title, "Community post"),
       description: text(item.description),
       category: text(item.category, "Community"),
-      meta: `${text(item.type, "Post")} · ${formatDate(item.created_at)}`,
+      meta: `${communityTypeLabels[postType] ?? postType} · ${formatDate(item.created_at)}`,
       tag: Array.isArray(item.skills_needed) && item.skills_needed.length > 0
-        ? `${item.skills_needed.length} SKILLS`
-        : undefined,
+        ? `${item.skills_needed.length} TOPICS`
+        : communityTypeLabels[postType]?.toUpperCase(),
     };
   }
   if (feed === "lost-found") {
+    const contactSummary = [text(item.contact_name), text(item.contact_phone)].filter(Boolean).join(" · ");
     return {
       title: `${text(item.type, "Item") === "found" ? "Found" : "Lost"}: ${text(item.item_name, "Campus item")}`,
       description: text(item.description),
@@ -74,6 +91,7 @@ function mapFeed(feed: LiveFeed, item: ApiRecord): RecordItem {
       meta: `${text(item.location, "COER campus")} · ${formatDate(item.created_at)}`,
       tag: text(item.status, "ACTIVE").toUpperCase(),
       imageUrl: text(item.image_url) || undefined,
+      extraDetails: contactSummary ? [{ label: "Contact", value: contactSummary }] : undefined,
     };
   }
   if (feed === "notices") {
@@ -86,8 +104,9 @@ function mapFeed(feed: LiveFeed, item: ApiRecord): RecordItem {
     };
   }
   if (feed === "support") {
+    const supportType = text(item.type, "counselling");
     return {
-      title: `${text(item.type, "Support").replaceAll("_", " ")} request`,
+      title: `${supportTypeLabels[supportType] ?? supportType.replaceAll("_", " ")} request`,
       description: text(item.message),
       category: text(item.category, "Support"),
       meta: `Submitted ${formatDate(item.created_at)}`,
@@ -125,12 +144,18 @@ function mapFeed(feed: LiveFeed, item: ApiRecord): RecordItem {
     };
   }
   const price = typeof item.price === "number" ? item.price : Number(item.price);
+  const formattedPrice = Number.isFinite(price) ? `₹${price.toLocaleString("en-IN")}` : "—";
+  const contactSummary = [text(item.contact_name), text(item.contact_phone)].filter(Boolean).join(" · ");
+  const marketDetails: { label: string; value: string }[] = [{ label: "Price", value: formattedPrice }];
+  if (contactSummary) marketDetails.push({ label: "Contact", value: contactSummary });
   return {
     title: text(item.title, "Marketplace listing"),
     description: text(item.description),
     category: text(item.category, "For sale"),
-    meta: `₹${Number.isFinite(price) ? price.toLocaleString("en-IN") : "—"} · ${text(item.condition, "Condition not listed")}`,
+    meta: `${formattedPrice} · ${text(item.condition, "Condition not listed")}`,
     tag: "AVAILABLE",
+    imageUrl: text(item.image_url) || undefined,
+    extraDetails: marketDetails,
   };
 }
 
@@ -216,6 +241,7 @@ export function CampusModule({ config }: { config: ModuleConfig }) {
   return <AppShell><div className="page-content module-page">
     <div className="eyebrow"><span className="live-dot" /> {config.eyebrow}</div>
     <h1>{config.title}</h1><p className="welcome-copy">{config.intro}</p>
+    {config.liveFeed === "support" && <CampusHospitalBanner />}
     <div className="module-toolbar">
       <label className="search-box">
         <Search size={16} aria-hidden="true" />
@@ -298,7 +324,7 @@ export function CampusModule({ config }: { config: ModuleConfig }) {
       : config.liveFeed === "accommodation"
         ? "Only verified listings are shown. New listings need campus review before appearing here."
         : config.liveFeed === "market"
-          ? "Listings are visible to signed-in students. Buyer-seller messaging is not available yet."
+          ? "Item photos, price, and contact details are visible to signed-in campus students."
           : config.liveFeed
             ? "Current posts are shown to signed-in students. Keep personal contact details private."
       : "This area is a preview; its live posting and account workflows are not enabled yet."}

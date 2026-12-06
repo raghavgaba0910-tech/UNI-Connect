@@ -3,7 +3,7 @@ import { CampusModule } from "@/components/campus-module";
 
 const modules = {
   community: {
-    eyebrow: "Make something happen together", title: "Community Connect", intro: "A place for the questions, skills, and ideas that are better shared.", action: "Start a conversation", actionHref: "/community/new", search: "Search requests, skills, or ideas", signedInRequired: true, liveFeed: "community",
+    eyebrow: "Make something happen together", title: "Community Connect", intro: "A place for everyday conversations, thoughts, questions, skills, and ideas that are better shared.", action: "Start a conversation", actionHref: "/community/new", search: "Search conversations, thoughts, or skills", signedInRequired: true, liveFeed: "community",
     records: [
       { title: "Looking for a partner for the campus sustainability challenge", description: "I’m prototyping a low-cost system to track waste segregation around hostels. Looking for someone into product design or IoT to brainstorm with.", category: "Collaboration", meta: "Today · 10:24 AM", tag: "TEAM OF 2" },
       { title: "Anyone have the Data Structures lab notes from last week?", description: "Missed the Thursday lab due to a fever. Happy to share my DBMS notes in return.", category: "Study help", meta: "Today · 9:08 AM", tag: "STUDY HELP" },
@@ -36,10 +36,6 @@ const modules = {
       { title: "Campus clean-up & chai morning", description: "Bring a friend, comfortable shoes, and a reusable cup. Meet outside the student activity centre.", category: "Events", meta: "11 Oct · Student Council", tag: "CAMPUS LIFE" },
       { title: "Scholarship document verification window", description: "Students who applied for the state scholarship can visit the accounts office with original documents.", category: "Deadlines", meta: "14 Oct · Student Welfare", tag: "DEADLINE" },
     ],
-  },
-  support: {
-    eyebrow: "You don't have to figure it all out alone", title: "Student support", intro: "Request confidential counselling or career guidance and keep track of your requests.", action: "Request support", actionHref: "/support/new", search: "Search your support requests", signedInRequired: true, liveFeed: "support",
-    records: [],
   },
   accommodation: {
     eyebrow: "A place to feel at home", title: "CoLiving", intro: "Browse campus-reviewed rooms, hostels, and PG listings or submit a property for verification.", action: "Add a listing", actionHref: "/accommodation/new", search: "Search accommodation types", signedInRequired: true, liveFeed: "accommodation",

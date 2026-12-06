@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   const access = await getAdminClient();
   if ("response" in access) return access.response;
 
-  const [complaints, community, support, accommodationPrimary] = await Promise.all([
+  const [complaints, community, supportPrimary, accommodationPrimary] = await Promise.all([
     access.supabase.from("complaints")
       .select("id,reference_code,category,title,description,location,incident_date,status,created_at")
       .order("created_at", { ascending: false }).limit(50),
@@ -35,13 +35,20 @@ export async function GET(request: Request) {
       .select("id,anonymous_alias,type,title,description,category,status,created_at")
       .order("created_at", { ascending: false }).limit(50),
     access.supabase.from("support_requests")
-      .select("id,type,category,message,status,is_confidential,created_at")
+      .select("id,type,category,contact_name,contact_phone,message,status,is_confidential,created_at")
       .order("created_at", { ascending: false }).limit(50),
     access.supabase.from("accommodation_listings")
       .select("id,title,type,rent,deposit,address,gender_preference,room_sharing,room_details,contact_name,contact_phone,description,image_path,status,created_at")
       .eq("is_verified", false).eq("status", "active")
       .order("created_at", { ascending: false }).limit(50),
   ]);
+
+  let support: { data: Array<Record<string, unknown>> | null; error: { code?: string; message: string } | null } = supportPrimary;
+  if (support.error && (support.error.code === "42703" || support.error.message.includes("contact_name"))) {
+    support = await access.supabase.from("support_requests")
+      .select("id,type,category,message,status,is_confidential,created_at")
+      .order("created_at", { ascending: false }).limit(50);
+  }
 
   let accommodation: { data: Array<Record<string, unknown> & { image_path?: string | null }> | null; error: { code?: string; message: string } | null } = accommodationPrimary;
   if (accommodation.error && (accommodation.error.code === "42703" || accommodation.error.message.includes("room_sharing") || accommodation.error.message.includes("contact_name"))) {

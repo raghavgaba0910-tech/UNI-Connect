@@ -32,6 +32,8 @@ type SupportItem = {
   id: string;
   type: string;
   category: string;
+  contact_name?: string;
+  contact_phone?: string;
   message: string;
   status: string;
   is_confidential: boolean;
@@ -56,12 +58,26 @@ type AccommodationItem = {
   created_at: string;
 };
 
+const communityTypeLabels: Record<string, string> = {
+  conversation: "Campus chat",
+  thoughts: "Thoughts & ideas",
+  help: "Study & help",
+  collaboration: "Collaboration",
+};
+
 const roomSharingLabels: Record<string, string> = {
   single: "Single room",
   double: "Double sharing",
   triple: "Triple sharing",
   quad_plus: "4+ sharing",
   entire: "Entire flat",
+};
+
+const supportTypeLabels: Record<string, string> = {
+  counselling: "Mental health & counselling",
+  medicines: "Medicines request",
+  hospital: "Hospital & medical help",
+  career: "Career & mentoring",
 };
 
 type QueueData = {
@@ -218,18 +234,24 @@ function QueueSection({
         const label = "reference_code" in item
           ? `Ref ${item.reference_code} · ${item.category}`
           : "anonymous_alias" in item
-            ? `${item.anonymous_alias} · ${item.category}`
+            ? `${item.anonymous_alias} · ${communityTypeLabels[item.type] ?? item.type} · ${item.category}`
             : "gender_preference" in item
               ? `${item.type} · ${item.gender_preference === "both" ? "Girls & boys" : `${item.gender_preference} only`}`
-              : `${item.type} · ${item.category}${"is_confidential" in item && item.is_confidential ? " · confidential" : ""}`;
+              : `${supportTypeLabels[item.type] ?? item.type} · ${item.category}${"is_confidential" in item && item.is_confidential ? " · confidential" : ""}`;
         const titleText = "title" in item ? item.title : "Student support request";
         const accommodation = "gender_preference" in item ? item : null;
+        const supportItem = "is_confidential" in item ? item : null;
         return (
           <article className="admin-queue-card" key={key}>
             <div className="admin-queue-card-meta"><span>{label}</span><time dateTime={item.created_at}>{formatDate(item.created_at)}</time></div>
             {accommodation?.image_url && <Image className="admin-queue-image" src={accommodation.image_url} alt="" width={600} height={360} unoptimized />}
             <h4>{titleText}</h4>
             <p className="admin-queue-description">{detail}</p>
+            {supportItem && (supportItem.contact_name || supportItem.contact_phone) && (
+              <p className="admin-queue-location">
+                Contact: {[supportItem.contact_name, supportItem.contact_phone].filter(Boolean).join(" · ")}
+              </p>
+            )}
             {accommodation && <>
               <p className="admin-queue-location">Address: {accommodation.address}</p>
               <p className="admin-queue-location">Rent: ₹{accommodation.rent.toLocaleString("en-IN")}{accommodation.deposit ? ` · Deposit: ₹${accommodation.deposit.toLocaleString("en-IN")}` : ""}</p>

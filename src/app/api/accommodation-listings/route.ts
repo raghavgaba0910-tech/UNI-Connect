@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getListingImagePublicUrl, isOwnedListingImagePath } from "@/lib/listing-images";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { sanitizeText } from "@/lib/sanitize";
 import { getAuthenticatedUser, getSupabaseServerClient } from "@/lib/supabase/server";
@@ -23,10 +24,6 @@ const listingInput = z.object({
   description: z.string().trim().max(5000).default(""),
   imagePath: z.string().max(100).optional(),
 });
-
-function isOwnedImagePath(path: string | undefined, userId: string): path is string {
-  return Boolean(path && path.startsWith(`${userId}/`) && /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/.test(path));
-}
 
 export async function GET(request: Request) {
   const rateLimitResponse = enforceRateLimit(request, { limit: 60, windowMs: 60 * 1000, prefix: "accommodation-get" });
@@ -62,7 +59,7 @@ export async function GET(request: Request) {
   if (error || !data) return NextResponse.json({ error: "Unable to load verified accommodation listings." }, { status: 400 });
   const listings = data.map((listing) => ({
     ...listing,
-    image_url: listing.image_path ? supabase.storage.from("campus-listing-images").getPublicUrl(listing.image_path).data.publicUrl : null,
+    image_url: getListingImagePublicUrl(supabase, listing.image_path),
   }));
   return NextResponse.json({ listings });
 }
@@ -84,7 +81,7 @@ export async function POST(request: Request) {
   }
 
   const input = parsed.data;
-  if (input.imagePath && !isOwnedImagePath(input.imagePath, user.id)) {
+  if (input.imagePath && !isOwnedListingImagePath(input.imagePath, user.id)) {
     return NextResponse.json({ error: "The selected image does not belong to this account." }, { status: 400 });
   }
   const { data, error } = await supabase
@@ -121,7 +118,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     listing: {
       ...data,
-      image_url: data.image_path ? supabase.storage.from("campus-listing-images").getPublicUrl(data.image_path).data.publicUrl : null,
+      image_url: getListingImagePublicUrl(supabase, data.image_path),
     },
   }, { status: 201 });
 }

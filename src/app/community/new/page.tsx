@@ -60,7 +60,7 @@ export default function NewCommunityPostPage() {
         <Link href="/community" className="text-link"><ArrowLeft size={13} /> Community Connect</Link>
         <div className="eyebrow form-eyebrow"><UsersRound size={13} /> YOUR CAMPUS, TOGETHER</div>
         <h1>Start a conversation</h1>
-        <p className="welcome-copy">Ask for help, find collaborators, or share an idea with fellow students.</p>
+        <p className="welcome-copy">Share a normal thought, start a casual campus chat, ask for help, or find collaborators.</p>
 
         {submitted ? (
           <section className="panel submission-confirmation" role="status">
@@ -72,32 +72,34 @@ export default function NewCommunityPostPage() {
         ) : (
           <form onSubmit={submit} className="module-item post-form">
             <label className="field-label">
-              What are you looking for?
-              <select name="type" required className="field-control" defaultValue="help">
+              What kind of post is this?
+              <select name="type" required className="field-control" defaultValue="conversation">
+                <option value="conversation">Campus chat</option>
+                <option value="thoughts">Thoughts &amp; ideas sharing</option>
                 <option value="help">Help or study support</option>
                 <option value="collaboration">A project collaborator</option>
               </select>
             </label>
             <label className="field-label">
-              Category
-              <input name="category" required minLength={2} maxLength={60} className="field-control" placeholder="Study group, design, volunteering…" />
+              Category or topic
+              <input name="category" required minLength={2} maxLength={60} className="field-control" placeholder="Campus life, thoughts, general chat, study group, design…" />
             </label>
             <label className="field-label">
               Title
               <input name="title" required minLength={4} maxLength={140} className="field-control" placeholder="A clear, friendly headline" />
             </label>
             <label className="field-label">
-              Tell the community more
-              <textarea name="description" required minLength={10} maxLength={5000} rows={5} className="field-control" placeholder="What are you working on? What kind of help would be useful?" />
+              Share with the community
+              <textarea name="description" required minLength={10} maxLength={5000} rows={5} className="field-control" placeholder="What's on your mind? Start a casual chat, share a thought, or describe what help you're looking for." />
             </label>
             <div className="form-grid">
               <label className="field-label">
-                Skills or topics (optional)
-                <input name="skillsNeeded" maxLength={500} className="field-control" placeholder="e.g. Python, research, note-taking" />
+                Topics or skills (optional)
+                <input name="skillsNeeded" maxLength={500} className="field-control" placeholder="e.g. hostel life, Python, music, photography" />
               </label>
               <label className="field-label">
-                Team size (optional)
-                <input name="teamSize" type="number" min={1} max={30} className="field-control" placeholder="How many people?" />
+                Group / team size (optional)
+                <input name="teamSize" type="number" min={1} max={30} className="field-control" placeholder="If looking for a group" />
               </label>
             </div>
             <p className="privacy-hint">Posts use a campus alias. Avoid sharing phone numbers or other private details.</p>

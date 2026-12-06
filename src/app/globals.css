@@ -302,6 +302,50 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .campus-post-details > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .campus-post-details dt { color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; flex: 0 0 auto; }
 .campus-post-details dd { margin: 0; color: var(--ink); font-size: 12px; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.hospital-helpline-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 18px;
+  padding: 18px 20px;
+  border: 1px solid #d9c8c4;
+  background: linear-gradient(125deg, #fff6f4 0%, #fffaf2 55%, var(--surface) 100%);
+}
+.hospital-helpline-main { display: flex; align-items: flex-start; gap: 13px; flex: 1 1 320px; min-width: 0; }
+.hospital-helpline-icon { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border-radius: 13px; background: #ffe4de; color: #b54534; }
+.hospital-helpline-kicker { color: #b54534; font: 10px var(--font-mono), monospace; font-weight: 700; letter-spacing: .07em; }
+.hospital-helpline-main h2 { margin: 4px 0 4px; font-size: 16px; color: var(--ink); }
+.hospital-helpline-main p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+.hospital-helpline-actions { display: grid; justify-items: end; gap: 6px; }
+.hospital-call-button { margin-top: 0; background: #b54534; color: #fff; }
+.hospital-call-button:hover { background: #963628; }
+.hospital-helpline-alt { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; color: var(--muted); font-size: 11px; }
+.hospital-helpline-alt a { color: var(--ink); font-weight: 700; }
+.hospital-helpline-alt a:hover { text-decoration: underline; }
+:root[data-theme="dark"] .hospital-helpline-card { border-color: #674140; background: linear-gradient(125deg, #372325 0%, #302621 55%, var(--surface) 100%); }
+:root[data-theme="dark"] .hospital-helpline-icon { background: #4d2c2d; color: #ffb3a8; }
+:root[data-theme="dark"] .hospital-helpline-kicker { color: #ffb3a8; }
+.support-hub-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 14px;
+  padding: 20px 22px;
+}
+.support-hub-cta-copy { flex: 1 1 320px; min-width: 0; }
+.support-hub-kicker { display: inline-flex; align-items: center; gap: 6px; color: #6848bd; font: 10px var(--font-mono), monospace; font-weight: 700; letter-spacing: .07em; }
+.support-hub-cta h2 { margin: 6px 0 5px; font-size: 18px; color: var(--ink); }
+.support-hub-cta p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; max-width: 600px; }
+.support-hub-cta .primary-button { margin-top: 0; }
+.support-areas-grid { margin-top: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.support-area-card { cursor: default; }
+.submission-confirmation .form-actions { margin-top: 16px; }
+.submission-confirmation .form-actions .primary-button,
+.submission-confirmation .form-actions .secondary-button { margin-top: 0; }
 .notice-board-card { border-top: 3px solid #7553d2 !important; }
 .notice-board-card .campus-post-body { background: linear-gradient(180deg, color-mix(in srgb, #f3edff 45%, var(--surface)), var(--surface) 44%); }
 .notice-board-card .campus-post-kicker { color: #6848bd; }
@@ -1095,6 +1139,8 @@ textarea.field-control { min-height: 132px; }
   .profile-form-grid { grid-template-columns: minmax(0, 1fr); }
   .profile-card { padding: 16px; }
   .profile-modal { padding: 18px; }
+  .hospital-helpline-actions { justify-items: start; width: 100%; }
+  .hospital-helpline-alt { justify-content: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
   .auth-submit,

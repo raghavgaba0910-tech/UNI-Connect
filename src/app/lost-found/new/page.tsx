@@ -52,7 +52,7 @@ export default function NewLostFoundPage() {
         <Link href="/lost-found" className="text-link"><ArrowLeft size={13} /> Lost & found</Link>
         <div className="eyebrow form-eyebrow"><PackageSearch size={13} /> CAMPUS ITEM BOARD</div>
         <h1>Help an item find its person</h1>
-        <p className="welcome-copy">Please leave out personal contact details. Replies should happen through the platform.</p>
+        <p className="welcome-copy">Add item details and contact info so signed-in campus students can coordinate a quick return.</p>
 
         <form onSubmit={submit} className="module-item post-form">
           <div className="form-grid">
@@ -81,6 +81,15 @@ export default function NewLostFoundPage() {
               <input type="date" name="incidentDate" className="field-control" />
             </label>
           </div>
+          <div className="form-grid">
+            <label className="field-label">Contact person
+              <input name="contactName" required minLength={2} maxLength={100} className="field-control" placeholder="Your name" />
+            </label>
+            <label className="field-label">Contact number
+              <input name="contactPhone" type="tel" required minLength={7} maxLength={25} className="field-control" placeholder="Phone or WhatsApp number" />
+            </label>
+          </div>
+          <p className="privacy-hint">Contact details are shown only to signed-in campus students.</p>
           {message && <p role="status" className="form-success">{message}</p>}
           {error && <p role="alert" className="form-alert">{error} {error.startsWith("Sign in") && <Link href="/login">Sign in <ArrowRight size={11} /></Link>}</p>}
           <div className="form-actions">
