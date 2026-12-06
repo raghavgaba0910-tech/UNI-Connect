@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, FileWarning, Megaphone, ShieldCheck, UsersRound } from "lucide-react";
+import { FileWarning, Megaphone, ShieldCheck, UsersRound } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { AdminWorkQueues } from "@/components/admin-work-queues";
 import { getAuthenticatedUser, getSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function AdminPage() {
@@ -19,25 +20,27 @@ export default async function AdminPage() {
   }
 
   if (user.role !== "admin") {
-    redirect("/");
+    return (
+      <AppShell>
+        <div className="page-content module-page">
+          <div className="eyebrow"><ShieldCheck size={13} /> ADMIN ACCESS</div>
+          <h1>This account isn&apos;t an administrator.</h1>
+          <p className="welcome-copy">Admin access must be provisioned by a trusted project owner. If you believe this is a mistake, contact the UniConnect administrator.</p>
+          <Link className="primary-button" href="/">Return to campus</Link>
+        </div>
+      </AppShell>
+    );
   }
 
-  const [complaints, supportRequests, openCommunityPosts, profiles, draftNotices] = await Promise.all([
+  const [complaints, supportRequests, profiles, draftNotices] = await Promise.all([
     supabase.from("complaints").select("id", { count: "exact", head: true }).in("status", ["submitted", "under_review", "in_progress"]),
     supabase.from("support_requests").select("id", { count: "exact", head: true }).in("status", ["pending", "assigned", "in_progress"]),
-    supabase.from("help_requests").select("id", { count: "exact", head: true }).eq("status", "open"),
     supabase.from("profiles").select("id", { count: "exact", head: true }),
     supabase.from("notices").select("id", { count: "exact", head: true }).eq("is_published", false),
   ]);
   const countText = (result: { count: number | null; error: { message: string } | null }) =>
     result.error ? "Unavailable" : String(result.count ?? 0);
-  const hasCountError = [complaints, supportRequests, openCommunityPosts, profiles, draftNotices].some((result) => result.error);
-  const queues = [
-    { title: "Review reports", detail: "Private reports and campus concerns", count: countText(complaints), countLabel: "OPEN", href: "/safety", icon: FileWarning, tint: "#ffe9e2", ink: "#bd5b43" },
-    { title: "Manage notices", detail: "Draft and published campus updates", count: countText(draftNotices), countLabel: "DRAFTS", href: "/notices", icon: Megaphone, tint: "#fff1d1", ink: "#9b7326" },
-    { title: "Community moderation", detail: "Open help and collaboration posts", count: countText(openCommunityPosts), countLabel: "OPEN", href: "/community", icon: UsersRound, tint: "#e5f2d7", ink: "#557637" },
-  ];
-
+  const hasCountError = [complaints, supportRequests, profiles, draftNotices].some((result) => result.error);
   return (
     <AppShell>
       <div className="page-content module-page">
@@ -89,30 +92,7 @@ export default async function AdminPage() {
           </div>
         </div>
 
-        <div className="section-head">
-          <div>
-            <h2>Work queues</h2>
-            <p>Open the related student-facing area to review current records.</p>
-          </div>
-          <Link className="primary-button admin-notice-action" href="/notices/new"><Megaphone size={14} /> Create notice</Link>
-        </div>
-
-        <div className="module-list">
-          {queues.map(({ title, detail, count, countLabel, href, icon: Icon, tint, ink }) => (
-            <Link className="module-item" href={href} key={title} style={{ display: "flex", alignItems: "center", gap: 14 }}>
-              <div className="service-icon" style={{ background: tint, color: ink, margin: 0, flexShrink: 0 }}>
-                <Icon />
-              </div>
-              <div style={{ flex: 1 }}>
-                <h3>{title}</h3>
-                <p>{detail}</p>
-              </div>
-              <span className="badge academic">{count} {countLabel}</span>
-              <ArrowRight size={15} color="#899080" />
-            </Link>
-          ))}
-        </div>
-        <p className="module-note admin-limitation"><ShieldCheck size={12} />Notice publishing is available. Complaint review and community moderation controls are not enabled yet.</p>
+        <AdminWorkQueues />
       </div>
     </AppShell>
   );
