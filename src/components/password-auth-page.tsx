@@ -123,7 +123,6 @@ export function PasswordAuthPage({ nextPath, adminMode = false }: { nextPath: st
     setBusy(true);
     try {
       const callbackUrl = new URL("/auth/callback", window.location.origin);
-      callbackUrl.searchParams.set("next", `/set-password?next=${encodeURIComponent(getSafeNext())}`);
       const { error } = await supabase.auth.signInWithOtp({
         email: cleanEmail,
         options: {

@@ -10,6 +10,7 @@ export default async function SetPasswordPage({ searchParams }: { searchParams?:
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login?issue=password-session");
 
-  const nextPath = getSafeRedirectPath(searchParams?.next ?? "/profile");
+  const defaultDestination = user.app_metadata?.role === "admin" ? "/admin" : "/profile";
+  const nextPath = getSafeRedirectPath(searchParams?.next ?? defaultDestination);
   return <SetPasswordForm nextPath={nextPath} />;
 }

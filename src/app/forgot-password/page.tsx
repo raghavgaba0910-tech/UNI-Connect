@@ -3,7 +3,6 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, KeyRound, Mail, ShieldCheck } from "lucide-react";
-import { getSafeRedirectPath } from "@/lib/safe-redirect";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export default function ForgotPasswordPage() {
@@ -11,10 +10,6 @@ export default function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  function getSafeNext(): string {
-    return getSafeRedirectPath(new URLSearchParams(window.location.search).get("next"));
-  }
 
   async function sendResetLink(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,7 +29,6 @@ export default function ForgotPasswordPage() {
     setBusy(true);
     try {
       const callbackUrl = new URL("/auth/callback", window.location.origin);
-      callbackUrl.searchParams.set("next", `/set-password?next=${encodeURIComponent(getSafeNext())}`);
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
         redirectTo: callbackUrl.toString(),
       });

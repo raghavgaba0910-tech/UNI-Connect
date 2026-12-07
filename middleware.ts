@@ -7,6 +7,21 @@ export async function middleware(request: NextRequest) {
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const path = request.nextUrl.pathname;
 
+  // Forward PKCE/OTP auth callbacks if Supabase falls back to the root Site URL
+  if (path === "/") {
+    const hasAuthCode = request.nextUrl.searchParams.has("code")
+      || (request.nextUrl.searchParams.has("token_hash") && request.nextUrl.searchParams.has("type"));
+    if (hasAuthCode) {
+      const callbackUrl = request.nextUrl.clone();
+      callbackUrl.pathname = "/auth/callback";
+      if (!callbackUrl.searchParams.has("next")) {
+        callbackUrl.searchParams.set("next", "/set-password");
+      }
+      return NextResponse.redirect(callbackUrl);
+    }
+    return NextResponse.next({ request });
+  }
+
   const isAdminLoginRoute = path === "/admin/login" || path.startsWith("/admin/login/");
   const isAdminRoute = path.startsWith("/admin") && !isAdminLoginRoute;
   const isProfileRoute = path.startsWith("/profile");
@@ -80,6 +95,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/",
     "/admin/:path*",
     "/profile/:path*",
   ],
