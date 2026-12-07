@@ -1,8 +1,7 @@
 import { PhoneCall, Stethoscope } from "lucide-react";
 
-const primaryHospitalPhone = process.env.NEXT_PUBLIC_CAMPUS_HOSPITAL_PHONE?.trim() || "+91 90279 16050";
-const secondaryHospitalPhone = "+91 90279 16051";
-const campusHelplinePhone = "+91 80705 00600";
+const primaryHospitalPhone = process.env.NEXT_PUBLIC_CAMPUS_HOSPITAL_PHONE?.trim() || "99xxxxxx";
+const isDialablePhone = !/[xX]/.test(primaryHospitalPhone) && /\d{6,}/.test(primaryHospitalPhone);
 
 function toTelHref(phone: string): string {
   return `tel:${phone.replace(/[^+\d]/g, "")}`;
@@ -25,15 +24,19 @@ export function CampusHospitalBanner() {
         </div>
       </div>
       <div className="hospital-helpline-actions">
-        <a className="primary-button hospital-call-button" href={toTelHref(primaryHospitalPhone)}>
-          <PhoneCall size={14} /> Call {primaryHospitalPhone}
-        </a>
+        {isDialablePhone ? (
+          <a className="primary-button hospital-call-button" href={toTelHref(primaryHospitalPhone)}>
+            <PhoneCall size={14} /> Call {primaryHospitalPhone}
+          </a>
+        ) : (
+          <span className="primary-button hospital-call-button" aria-label={`Campus hospital helpline placeholder ${primaryHospitalPhone}`}>
+            <PhoneCall size={14} /> {primaryHospitalPhone}
+          </span>
+        )}
         <div className="hospital-helpline-alt">
-          <span>Alt desk: <a href={toTelHref(secondaryHospitalPhone)}>{secondaryHospitalPhone}</a></span>
-          <span>Campus helpline: <a href={toTelHref(campusHelplinePhone)}>{campusHelplinePhone}</a></span>
+          <span>National emergency: <a href="tel:112">112</a></span>
         </div>
       </div>
     </aside>
   );
 }
-

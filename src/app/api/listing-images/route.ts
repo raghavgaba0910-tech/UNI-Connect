@@ -4,7 +4,7 @@ import { enforceRateLimit } from "@/lib/rate-limit";
 import { getAuthenticatedUser, getSupabaseServerClient } from "@/lib/supabase/server";
 
 const bucket = "campus-listing-images";
-const maxFileSize = 5 * 1024 * 1024;
+const maxFileSize = 4 * 1024 * 1024;
 const extensions: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   const file = formData.get("image");
   if (!(file instanceof File)) return NextResponse.json({ error: "Choose a JPG, PNG, or WebP image." }, { status: 400 });
   if (file.size <= 0 || file.size > maxFileSize) {
-    return NextResponse.json({ error: "Images must be JPG, PNG, or WebP and no larger than 5 MB." }, { status: 400 });
+    return NextResponse.json({ error: "Images must be JPG, PNG, or WebP and no larger than 4 MB." }, { status: 400 });
   }
 
   const contents = Buffer.from(await file.arrayBuffer());

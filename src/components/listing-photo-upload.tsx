@@ -4,7 +4,7 @@ import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
 import Image from "next/image";
 
-const maxFileSize = 5 * 1024 * 1024;
+const maxFileSize = 4 * 1024 * 1024;
 
 export async function uploadListingPhoto(file: File): Promise<string> {
   const formData = new FormData();
@@ -54,7 +54,7 @@ export function ListingPhotoUpload({ file, onChange }: { file: File | null; onCh
     if (selected.size > maxFileSize) {
       event.currentTarget.value = "";
       onChange(null);
-      setError("Choose an image smaller than 5 MB.");
+      setError("Choose an image smaller than 4 MB.");
       return;
     }
     onChange(selected);
@@ -62,7 +62,7 @@ export function ListingPhotoUpload({ file, onChange }: { file: File | null; onCh
 
   return (
     <div className="listing-photo-field">
-      <label className="field-label" htmlFor="listing-photo">Add a photo <span>(optional, max 5 MB)</span></label>
+      <label className="field-label" htmlFor="listing-photo">Add a photo <span>(optional, max 4 MB)</span></label>
       <label className="listing-photo-picker" htmlFor="listing-photo">
         <ImagePlus size={18} />
         <span>{file ? file.name : "Choose a JPG, PNG, or WebP image"}</span>
